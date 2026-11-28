@@ -1,0 +1,26 @@
+name: Pull Request
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker Images for All StockRate Projects
+        run: |
+          docker build -t ghcr.io/sammatime22/stockrate/factory:pull_request -t ghcr.io/sammatime22/stockrate/factory:latest Factory
+          docker build -t ghcr.io/sammatime22/stockrate/collector:pull_request Collector
+          docker build -t ghcr.io/sammatime22/stockrate/distributor:pull_request Distributor
+          docker build -t ghcr.io/sammatime22/stockrate/orchestrator:pull_request Orchestrator
+      
+      - name: Test Collector in Image
+        run: |
+          docker run --rm --entrypoint sh -v "$PWD/Collector:/src" -w /src -e STOCKRATE_REPLAY_FILE=/tmp/page.html ghcr.io/sammatime22/stockrate/collector:pull_request -c "pip install pytest && zcat test-fixtures/google-finance-GOOGL-2026-09-26.html.gz > /tmp/page.html && python -m pytest -v"
+
+      - name: Test Distributor in Image
+        run: |
+          docker run --rm --entrypoint sh -v "$PWD/Distributor:/src" -w /src ghcr.io/sammatime22/stockrate/distributor:pull_request -c "pip install pytest && python -m pytest -v"
