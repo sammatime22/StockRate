@@ -23,6 +23,7 @@ jobs:
       - name: Get dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y libmariadb-dev
+          sudo apt-get remove -y libyaml-dev
           pip install -r requirements.txt pytest
       - name: Get Collector page fixture
         if: matrix.service == 'Collector'
