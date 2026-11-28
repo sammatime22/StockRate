@@ -6,32 +6,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        service: [Collector, Distributor]
-    defaults:
-      run:
-        working-directory: ${{ matrix.service }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-      - name: Get dependencies
-        run: |
-          sudo apt-get update && sudo apt-get install -y libmariadb-dev
-          sudo apt-get remove -y libyaml-dev
-          pip install -r requirements.txt pytest
-      - name: Get Collector page fixture
-        if: matrix.service == 'Collector'
-        run: |
-          zcat test-fixtures/google-finance-GOOGL-2026-09-26.html.gz > "$RUNNER_TEMP/page.html"
-          echo "STOCKRATE_REPLAY_FILE=$RUNNER_TEMP/page.html" >> "$GITHUB_ENV"
-      - run: python -m pytest -v
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,3 +16,11 @@ jobs:
           docker build -t ghcr.io/sammatime22/stockrate/collector:pull_request Collector
           docker build -t ghcr.io/sammatime22/stockrate/distributor:pull_request Distributor
           docker build -t ghcr.io/sammatime22/stockrate/orchestrator:pull_request Orchestrator
+      
+      - name: Test Collector in Image
+        run: |
+          docker run --rm --entrypoint sh -v "$PWD/Collector:/src" -w /src -e STOCKRATE_REPLAY_FILE=/tmp/page.html ghcr.io/sammatime22/stockrate/collector:pull_request -c "pip install pytest && zcat test-fixtures/google-finance-GOOGL-2026-09-26.html.gz > /tmp/page.html && python -m pytest -v"
+
+      - name: Test Distributor in Image
+        run: |
+          docker run --rm --entrypoint sh -v "$PWD/Distributor:/src" -w /src ghcr.io/sammatime22/stockrate/distributor:pull_request -c "pip install pytest && python -m pytest -v"
